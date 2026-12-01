@@ -125,35 +125,27 @@ class AutoDingDingFragment : AndroidxBaseFragment<FragmentDayBinding?>(), View.O
     private fun onDuty(millSeconds: Long) {
         val deltaTime = TimeOrDateUtil.deltaTime(millSeconds / 1000)
         if (deltaTime == 0L) return
-        viewBinding!!.amTime.text = TimeOrDateUtil.timestampToDate(millSeconds)
         if (amTargetTime > 0) {
             ToastUtils.showShort("已有任务在进行中")
             return
         }
+        viewBinding!!.amTime.text = TimeOrDateUtil.timestampToDate(millSeconds)
         amTargetTime = millSeconds
         AlarmScheduler.schedule(requireContext(), "am", millSeconds)
         startCountdownDisplay()
-        setNextPeriod(millSeconds) { nextTime ->
-            amTargetTime = nextTime
-            AlarmScheduler.schedule(requireContext(), "am", nextTime)
-        }
     }
 
     private fun offDuty(millSeconds: Long) {
         val deltaTime = TimeOrDateUtil.deltaTime(millSeconds / 1000)
         if (deltaTime == 0L) return
-        viewBinding!!.pmTime.text = TimeOrDateUtil.timestampToDate(millSeconds)
         if (pmTargetTime > 0) {
             ToastUtils.showShort("已有任务在进行中")
             return
         }
+        viewBinding!!.pmTime.text = TimeOrDateUtil.timestampToDate(millSeconds)
         pmTargetTime = millSeconds
         AlarmScheduler.schedule(requireContext(), "pm", millSeconds)
         startCountdownDisplay()
-        setNextPeriod(millSeconds) { nextTime ->
-            pmTargetTime = nextTime
-            AlarmScheduler.schedule(requireContext(), "pm", nextTime)
-        }
     }
 
     private fun startCountdownDisplay() {
@@ -196,32 +188,6 @@ class AutoDingDingFragment : AndroidxBaseFragment<FragmentDayBinding?>(), View.O
             pmTargetTime = savedPm
             viewBinding!!.pmTime.text = TimeOrDateUtil.timestampToDate(savedPm)
             startCountdownDisplay()
-        }
-    }
-
-    @OptIn(DelicateCoroutinesApi::class)
-    private fun setNextPeriod(millSeconds: Long, block: (timeStamp:Long)->Unit){
-        val retrofit = RetrofitManager.workdayClient
-        val api = retrofit.create(WorkDayApi::class.java)
-        GlobalScope.launch(Dispatchers.Main) {
-            val nextWorkdayCal = withContext(Dispatchers.IO){
-                val resp = api.getNextWorkday()
-                resp.workday?.date?.let {
-                    val curCal = Calendar.getInstance()
-                    curCal.timeInMillis = millSeconds
-
-                    val df = SimpleDateFormat("yyyy-MM-dd", Locale.CHINESE)
-                    val nextWorkdayCal = Calendar.getInstance()
-                    nextWorkdayCal.time = df.parse(it)!!
-                    nextWorkdayCal.set(Calendar.HOUR_OF_DAY, curCal.get(Calendar.HOUR_OF_DAY))
-                    nextWorkdayCal.set(Calendar.MINUTE, curCal.get(Calendar.MINUTE))
-                    nextWorkdayCal.set(Calendar.SECOND, curCal.get(Calendar.SECOND))
-                    nextWorkdayCal
-                }
-            }
-            if (nextWorkdayCal != null) {
-                block.invoke(nextWorkdayCal.timeInMillis)
-            }
         }
     }
 

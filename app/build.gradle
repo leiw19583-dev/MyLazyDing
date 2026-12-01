@@ -14,7 +14,7 @@ android {
     }
     compileSdk 33
     defaultConfig {
-        applicationId "com.gxy.bingtalk"
+        applicationId "com.yourname.fyzdDing"
         minSdkVersion 23
         targetSdkVersion 33
         versionCode 18

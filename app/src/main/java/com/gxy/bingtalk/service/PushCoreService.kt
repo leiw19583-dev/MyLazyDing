@@ -100,24 +100,29 @@ class PushCoreService : JPushMessageService() {
                 Log.d("unlock", "8.0+ version dismiss function")
                 // 在回调中获取 topActivity（确保在主线程执行）
                 val topActivity = ActivityUtils.getTopActivity()
-                keyGuardManager.requestDismissKeyguard(topActivity, object : KeyguardManager.KeyguardDismissCallback() {
-                    override fun onDismissSucceeded() {
-                        Log.d("unlock", "success")
-                        callback.invoke()
-                    }
+                if (topActivity != null) {
+                    keyGuardManager.requestDismissKeyguard(topActivity, object : KeyguardManager.KeyguardDismissCallback() {
+                        override fun onDismissSucceeded() {
+                            Log.d("unlock", "success")
+                            callback.invoke()
+                        }
 
-                    override fun onDismissError() {
-                        Log.d("unlock", "error")
-                        ToastUtils.showShort("解锁错误")
-                        val emailAddress = Utils.readEmailAddress()
-                        SendMailUtil.send(emailAddress, "解锁手机异常，可能手机未设置锁屏显示，导致手机收到了消息但无法正常唤醒手机锁屏")
-                    }
+                        override fun onDismissError() {
+                            Log.d("unlock", "error")
+                            ToastUtils.showShort("解锁错误")
+                            val emailAddress = Utils.readEmailAddress()
+                            SendMailUtil.send(emailAddress, "解锁手机异常，可能手机未设置锁屏显示，导致手机收到了消息但无法正常唤醒手机锁屏")
+                        }
 
-                    override fun onDismissCancelled() {
-                        Log.d("unlock", "cancelled")
-                        ToastUtils.showShort("解锁取消")
-                    }
-                })
+                        override fun onDismissCancelled() {
+                            Log.d("unlock", "cancelled")
+                            ToastUtils.showShort("解锁取消")
+                        }
+                    })
+                } else {
+                    Log.d("unlock", "topActivity is null, invoking callback directly")
+                    callback.invoke()
+                }
             } else {
                 Log.d("unlock", "old version dismiss function")
                 keyGuardManager.newKeyguardLock("dismiss").disableKeyguard()

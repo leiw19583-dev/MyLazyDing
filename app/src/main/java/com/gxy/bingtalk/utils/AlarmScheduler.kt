@@ -12,21 +12,33 @@ object AlarmScheduler {
     private const val KEY_AM_TIME = "am_target_time"
     private const val KEY_PM_TIME = "pm_target_time"
 
-    private fun getAlarmPendingIntent(context: Context, requestCode: Int): PendingIntent {
+    private fun getAlarmPendingIntent(
+        context: Context,
+        type: String,
+        targetTimeMillis: Long = 0L
+    ): PendingIntent {
         val intent = Intent(context, DingAlarmReceiver::class.java).apply {
             action = DingAlarmReceiver.ACTION_DING_ALARM
+            putExtra("alarm_type", type)
+            putExtra("target_time", targetTimeMillis)
         }
         return PendingIntent.getBroadcast(
-            context, requestCode, intent,
+            context, type.hashCode(), intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
     }
 
     fun schedule(context: Context, type: String, targetTimeMillis: Long) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val pendingIntent = getAlarmPendingIntent(context, type.hashCode())
+        val pendingIntent = getAlarmPendingIntent(context, type, targetTimeMillis)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (alarmManager.canScheduleExactAlarms()) {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, targetTimeMillis, pendingIntent)
+            } else {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, targetTimeMillis, pendingIntent)
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, targetTimeMillis, pendingIntent)
         } else {
             alarmManager.setExact(AlarmManager.RTC_WAKEUP, targetTimeMillis, pendingIntent)
@@ -43,7 +55,7 @@ object AlarmScheduler {
 
     fun cancel(context: Context, type: String) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        alarmManager.cancel(getAlarmPendingIntent(context, type.hashCode()))
+        alarmManager.cancel(getAlarmPendingIntent(context, type))
 
         val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
         if (type == "am") {

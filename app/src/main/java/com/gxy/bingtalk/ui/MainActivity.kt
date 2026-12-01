@@ -23,6 +23,7 @@ import com.gxy.bingtalk.actions.DingSignAction
 import com.gxy.bingtalk.adapter.FragAdapter
 import com.gxy.bingtalk.databinding.ActivityMainBinding
 import com.gxy.bingtalk.service.BaseAccessibilityService
+import com.gxy.bingtalk.service.KeepAliveService
 import com.gxy.bingtalk.ui.fragment.AutoDingDingFragment
 import com.gxy.bingtalk.ui.fragment.SettingsFragment
 import com.gxy.bingtalk.utils.AccessibilityUtil
@@ -53,6 +54,7 @@ class MainActivity : AndroidxBaseActivity<ActivityMainBinding?>() {
                     WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
                     WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
         )
+        KeepAliveService.start(this)
     }
 
     override fun setupTopBarLayout() {

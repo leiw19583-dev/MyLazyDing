@@ -46,7 +46,9 @@ class DingAlarmReceiver : BroadcastReceiver() {
         val km = context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
         if (km.isKeyguardLocked) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                km.requestDismissKeyguard(ActivityUtils.getTopActivity(), object : KeyguardManager.KeyguardDismissCallback() {})
+                ActivityUtils.getTopActivity()?.let { topActivity ->
+                    km.requestDismissKeyguard(topActivity, object : KeyguardManager.KeyguardDismissCallback() {})
+                }
             } else {
                 @Suppress("DEPRECATION")
                 km.newKeyguardLock("autoDing").disableKeyguard()
@@ -61,22 +63,38 @@ class DingAlarmReceiver : BroadcastReceiver() {
         val currentTime = intent.getLongExtra("target_time", System.currentTimeMillis())
         launchWithExpHandler {
             withContext(Dispatchers.IO) {
+                val curCal = Calendar.getInstance().apply { timeInMillis = currentTime }
+                var scheduledNext = false
                 try {
                     val api = RetrofitManager.workdayClient.create(WorkDayApi::class.java)
                     val resp = api.getNextWorkday()
                     resp.workday?.date?.let { dateStr ->
-                        val curCal = Calendar.getInstance().apply { timeInMillis = currentTime }
                         val nextCal = Calendar.getInstance().apply {
                             time = SimpleDateFormat("yyyy-MM-dd", Locale.CHINESE).parse(dateStr)!!
                             set(Calendar.HOUR_OF_DAY, curCal.get(Calendar.HOUR_OF_DAY))
                             set(Calendar.MINUTE, curCal.get(Calendar.MINUTE))
                             set(Calendar.SECOND, curCal.get(Calendar.SECOND))
+                            set(Calendar.MILLISECOND, 0)
                         }
-                        AlarmScheduler.schedule(context, alarmType, nextCal.timeInMillis)
-                        Log.d(TAG, "已设定下次闹钟: $dateStr")
+                        if (nextCal.timeInMillis > System.currentTimeMillis()) {
+                            AlarmScheduler.schedule(context, alarmType, nextCal.timeInMillis)
+                            Log.d(TAG, "已设定下次闹钟: $dateStr")
+                            scheduledNext = true
+                        }
                     }
                 } catch (e: Exception) {
                     Log.e(TAG, "查询下一工作日失败", e)
+                }
+                if (!scheduledNext) {
+                    val fallbackCal = Calendar.getInstance().apply {
+                        timeInMillis = currentTime
+                        add(Calendar.DAY_OF_YEAR, 1)
+                        while (get(Calendar.DAY_OF_WEEK) == Calendar.SATURDAY || get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY) {
+                            add(Calendar.DAY_OF_YEAR, 1)
+                        }
+                    }
+                    AlarmScheduler.schedule(context, alarmType, fallbackCal.timeInMillis)
+                    Log.d(TAG, "使用兜底逻辑设定下次工作日闹钟: ${fallbackCal.time}")
                 }
             }
             pendingResult.finish()
